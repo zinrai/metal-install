@@ -93,7 +93,7 @@ Endpoints:
   `state/`
 - `GET /nodes` list active node IDs
 - `GET /nodes/{node_id}` show one node's spec
-- `DELETE /nodes/{node_id}` remove a node from the registry
+- `DELETE /nodes/{node_id}` remove a node and its generated artifacts
 - `GET /configs/{node_id}/{file...}` serve a generated artifact of a
   registered node (the file path may include subdirectory
   components, e.g. `post/ssh.sh`)
@@ -123,9 +123,11 @@ state/nodes/<node_id>.json      one file per active node
 state/configs/<node_id>/        generated artifacts per node
 ```
 
-On DELETE the node JSON is removed and the node's artifacts are no
-longer served; the configs/ directory is kept for audit and
-debugging. Operators can `rm -rf` old configs later.
+On DELETE both are removed. A POST for a node that is already
+registered replaces both, so the artifacts on disk are always those of
+the node's current spec. What a node was installed with is the caller's
+record: the same spec and data directory render the same artifacts
+again with `metal-install render`.
 
 ## URL convention
 

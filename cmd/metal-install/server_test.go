@@ -22,7 +22,7 @@ func TestHandleCreateNode_InvalidNodeID(t *testing.T) {
 		t.Fatalf("load data dir: %v", err)
 	}
 
-	for _, nodeID := range []string{"", "..", "../../escaped", "a/b"} {
+	for _, nodeID := range []string{"", ".", "..", "../../escaped", "a/b"} {
 		t.Run(nodeID, func(t *testing.T) {
 			parent := t.TempDir()
 			stateDir := filepath.Join(parent, "state")
@@ -53,8 +53,8 @@ func TestHandleCreateNode_InvalidNodeID(t *testing.T) {
 }
 
 // TestHandleGetConfig_DeletedNode verifies that a node's artifacts
-// are served while it is registered, are not served after DELETE, and
-// stay on disk.
+// are served while it is registered, and are neither served nor on
+// disk after DELETE.
 func TestHandleGetConfig_DeletedNode(t *testing.T) {
 	ds, err := datadir.Load(filepath.Join("..", "..", "examples", "data"))
 	if err != nil {
@@ -90,8 +90,53 @@ func TestHandleGetConfig_DeletedNode(t *testing.T) {
 	if got := do(http.MethodGet, "/configs/node1/boot.ipxe", ""); got != http.StatusNotFound {
 		t.Errorf("GET after DELETE: got %d, want 404", got)
 	}
-	if _, err := os.Stat(filepath.Join(stateDir, "configs", "node1", "boot.ipxe")); err != nil {
-		t.Errorf("artifact after DELETE: %v", err)
+	if _, err := os.Stat(filepath.Join(stateDir, "configs", "node1")); !os.IsNotExist(err) {
+		t.Errorf("artifacts after DELETE: got %v, want not exist", err)
+	}
+	if got := do(http.MethodDelete, "/nodes/node1", ""); got != http.StatusNoContent {
+		t.Errorf("second DELETE: got %d, want 204", got)
+	}
+}
+
+// TestHandleCreateNode_Reregistered verifies that a node registered
+// again for another OS serves that OS's artifacts only.
+func TestHandleCreateNode_Reregistered(t *testing.T) {
+	ds, err := datadir.Load(filepath.Join("..", "..", "examples", "data"))
+	if err != nil {
+		t.Fatalf("load data dir: %v", err)
+	}
+	stateDir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(stateDir, "nodes"), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	srv := &server{ds: ds, stateDir: stateDir}
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /nodes", srv.handleCreateNode)
+	mux.HandleFunc("GET /configs/{node_id}/{file...}", srv.handleGetConfig)
+
+	do := func(method, path, body string) int {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader(body)))
+		return rec.Code
+	}
+
+	debian := `{"machine":"qemu_vm","os":"debian13","node_id":"node1"}`
+	if got := do(http.MethodPost, "/nodes", debian); got != http.StatusOK {
+		t.Fatalf("POST debian13: got %d, want 200", got)
+	}
+	if got := do(http.MethodGet, "/configs/node1/preseed.cfg", ""); got != http.StatusOK {
+		t.Fatalf("GET preseed.cfg as debian13: got %d, want 200", got)
+	}
+	ubuntu := `{"machine":"qemu_vm","os":"ubuntu2404","node_id":"node1"}`
+	if got := do(http.MethodPost, "/nodes", ubuntu); got != http.StatusOK {
+		t.Fatalf("POST ubuntu2404: got %d, want 200", got)
+	}
+	if got := do(http.MethodGet, "/configs/node1/user-data", ""); got != http.StatusOK {
+		t.Errorf("GET user-data as ubuntu2404: got %d, want 200", got)
+	}
+	if got := do(http.MethodGet, "/configs/node1/preseed.cfg", ""); got != http.StatusNotFound {
+		t.Errorf("GET preseed.cfg as ubuntu2404: got %d, want 404", got)
 	}
 }
 

@@ -58,12 +58,28 @@ type server struct {
 	mu       sync.Mutex
 }
 
+// Not "." either: it names the configs directory itself, and removing
+// that node's artifacts would remove every node's.
 func validNodeID(id string) bool {
-	return id != "" && !strings.Contains(id, "/") && !strings.Contains(id, "..")
+	return id != "" && id != "." && !strings.Contains(id, "/") && !strings.Contains(id, "..")
 }
 
 func (s *server) nodePath(id string) string {
 	return filepath.Join(s.stateDir, "nodes", id+".json")
+}
+
+func (s *server) configDir(id string) string {
+	return filepath.Join(s.stateDir, "configs", id)
+}
+
+// The node file first, not the artifacts: it is what lets them be served,
+// so no request sees them half removed. Not an error when either is
+// already gone: a retried removal should succeed.
+func (s *server) remove(id string) error {
+	if err := os.Remove(s.nodePath(id)); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return os.RemoveAll(s.configDir(id))
 }
 
 func (s *server) registered(id string) bool {
@@ -75,8 +91,12 @@ func (s *server) register(spec *data.Spec, files map[string][]byte) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	cfgDir := filepath.Join(s.stateDir, "configs", spec.NodeID)
-	if err := writeArtifacts(cfgDir, files); err != nil {
+	// Removed, not written over: a node registered again for another OS
+	// would keep the first one's files next to the new ones.
+	if err := s.remove(spec.NodeID); err != nil {
+		return fmt.Errorf("remove previous registration: %w", err)
+	}
+	if err := writeArtifacts(s.configDir(spec.NodeID), files); err != nil {
 		return fmt.Errorf("write artifacts: %w", err)
 	}
 	nodeBytes, err := json.MarshalIndent(spec, "", "  ")
@@ -89,17 +109,11 @@ func (s *server) register(spec *data.Spec, files map[string][]byte) error {
 	return nil
 }
 
-// Not an error when the node is already gone: a retried removal
-// should succeed.
 func (s *server) deregister(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	err := os.Remove(s.nodePath(id))
-	if os.IsNotExist(err) {
-		return nil
-	}
-	return err
+	return s.remove(id)
 }
 
 func (s *server) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -209,7 +223,7 @@ func (s *server) handleGetConfig(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	configRoot := filepath.Join(s.stateDir, "configs", id)
+	configRoot := s.configDir(id)
 	fullpath := filepath.Join(configRoot, filepath.FromSlash(file))
 	// Not left to the segment check alone: this one looks at the
 	// resolved path, so it holds however the path was built.
