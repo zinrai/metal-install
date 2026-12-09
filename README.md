@@ -148,8 +148,7 @@ The choice of `node_id` is a caller convention; common choices include
 the MAC address in colon-less hex (e.g. `${mac:hexhyp}` in iPXE
 produces `52-54-00-aa-bb-cc`). metal-install does not interpret the
 `node_id` value: it serves a node under exactly the `node_id` it was
-registered with, case included. iPXE expands `${mac:hexhyp}` in
-lowercase, so a caller that registers by MAC registers it in lowercase.
+registered with, case included.
 
 ## Referencing metal-install from iPXE
 
