@@ -32,8 +32,13 @@ poweroff
 openssh-server
 %end
 
+# Each script is fetched into a variable, then run. Not `curl | sh`: a pipe
+# ends with the status of sh, which is success on the empty input a failed
+# fetch leaves, and the install would finish without the script having run.
+# curl tries 60 more times, 5 seconds apart: enough for the server to restart.
 %post --erroronfail
 set -eu
 BASE=http://192.0.2.1/configs/02-00-00-00-00-00/post
-curl -fsSL $BASE/ssh.sh | sh
+script=$(curl -fsSL --retry 60 --retry-delay 5 --retry-all-errors --connect-timeout 5 $BASE/ssh.sh)
+printf '%s\n' "$script" | sh
 %end
