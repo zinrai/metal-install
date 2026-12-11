@@ -9,7 +9,7 @@ lang en_US.UTF-8
 network --bootproto=dhcp --activate
 
 clearpart --all --initlabel --drives=vda
-part biosboot --fstype=biosboot --size=1 --ondisk=vda
+part /boot/efi --fstype=efi --size=600 --ondisk=vda
 part /boot --fstype=xfs --size=1024 --ondisk=vda
 part swap --size=2048 --ondisk=vda
 part / --fstype=xfs --grow --ondisk=vda

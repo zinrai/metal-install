@@ -21,8 +21,9 @@ autoinstall:
   ssh:
     install-server: true
     allow-pw: false
-    authorized-keys:
-      - "ssh-ed25519 AAAAAA snapshot@example"
+    # A flow sequence, not a block one: with no keys a block renders
+    # authorized-keys as null, and Subiquity rejects the whole ssh section.
+    authorized-keys: ["ssh-ed25519 AAAAAA snapshot@example"]
 
   packages:
     - curl
