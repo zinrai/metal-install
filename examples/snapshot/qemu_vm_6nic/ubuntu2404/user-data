@@ -1,0 +1,44 @@
+#cloud-config
+# Autoinstall for Ubuntu Server (Subiquity).
+# Rendered per-node. Declarations only; post-install logic lives in
+# post-install scripts that are fetched and executed via late-commands.
+
+autoinstall:
+  version: 1
+
+  # Power off when the install finishes.
+  shutdown: poweroff
+
+  locale: en_US.UTF-8
+  keyboard:
+    layout: jp
+
+  identity:
+    hostname: 02-00-00-00-00-00
+    username: root
+    password: '$6$rounds=4096$snapshot$dummy'
+
+  ssh:
+    install-server: true
+    allow-pw: false
+    # A flow sequence, not a block one: with no keys a block renders
+    # authorized-keys as null, and Subiquity rejects the whole ssh section.
+    authorized-keys: ["ssh-ed25519 AAAAAA snapshot@example"]
+
+  packages:
+    - curl
+
+  timezone: Asia/Tokyo
+
+  storage:
+    layout:
+      name: direct
+
+
+  # The scripts are the ones under setup.post in the OS YAML, by name and in
+  # that order. Each is fetched into a variable, then run. Not `curl | sh`: a pipe
+  # ends with the status of sh, which is success on the empty input a failed
+  # fetch leaves, and the install would finish without the script having run.
+  # curl tries 60 more times, 5 seconds apart: enough for the server to restart.
+  late-commands:
+    - curtin in-target -- sh -c 'for n in udev network ssh; do s=$(curl -fsSL --retry 60 --retry-delay 5 --retry-all-errors --connect-timeout 5 http://192.0.2.1/configs/02-00-00-00-00-00/post/$n.sh) && printf "%s\n" "$s" | sh || exit 1; done'
