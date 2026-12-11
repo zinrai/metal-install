@@ -225,12 +225,14 @@ data/
                               subdirectory names have no semantic
                               meaning to the loader and are
                               conventionally grouped by OS family
-    rhel/                     boot.ipxe.tmpl, kickstart.ks.tmpl
-    debian/                   boot.ipxe.tmpl, preseed.cfg.tmpl
+    rhel/                     boot.ipxe.tmpl, kickstart.ks.tmpl,
+                                post/network.sh.tmpl
+    debian/                   boot.ipxe.tmpl, preseed.cfg.tmpl,
+                                post/network.sh.tmpl
     ubuntu/                   boot.ipxe.tmpl, user-data.tmpl,
-                                meta-data.tmpl
-    setup/post/               post-install scripts named by each
-                                OS's setup.post list
+                                meta-data.tmpl, post/network.sh.tmpl
+    setup/post/               post-install scripts every OS family
+                                shares (udev.sh.tmpl, ssh.sh.tmpl)
 ```
 
 ## Requires
